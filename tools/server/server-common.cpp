@@ -974,6 +974,27 @@ common_chat_msg_spans server_tokens::find_message_spans(const common_chat_msg_de
     return delims.split(tokens, skips);
 }
 
+common_chat_msg_delimiters parse_message_delimiters(const json & data) {
+    common_chat_msg_delimiters result;
+
+    if (!data.is_array()) {
+        return result;
+    }
+
+    for (const auto & d : data) {
+        if (!d.is_object()) {
+            continue;
+        }
+        const std::string delimiter = json_value(d, "delimiter", std::string());
+        if (delimiter.empty()) {
+            continue; // an empty delimiter would match at every position
+        }
+        result.add(common_chat_role_from_string(json_value(d, "role", std::string())), delimiter);
+    }
+
+    return result;
+}
+
 bool server_tokens::validate(const struct llama_context * ctx) const {
     const llama_model * model = llama_get_model(ctx);
     const llama_vocab * vocab = llama_model_get_vocab(model);

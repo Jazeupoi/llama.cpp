@@ -297,6 +297,10 @@ public:
 
 bool json_is_array_of_numbers(const json & data);
 
+// parse the "message_delimiters" field of a completion request: [{"role": "user", "delimiter": "<|im_start|>user"}, ...]
+// malformed entries are ignored
+common_chat_msg_delimiters parse_message_delimiters(const json & data);
+
 // is array having BOTH numbers & strings?
 bool json_is_array_of_mixed_numbers_strings(const json & data);
 

@@ -5360,6 +5360,13 @@ std::unique_ptr<server_res_generator> server_routes::handle_completions_impl(
 
         // tasks.reserve(inputs.size()); // TODO: this is inaccurate due to child tasks
 
+        // message delimiters for checkpointing, sent by clients that format the prompt themselves
+        common_chat_msg_delimiters delimiters;
+        if (!chat_session.has_template()) {
+            delimiters = parse_message_delimiters(json_value(data, "message_delimiters", json::array()));
+            delimiters.tokenize(ctx_server.vocab);
+        }
+
         for (size_t i = 0; i < inputs.size(); i++) {
             server_task task = server_task(type);
 
@@ -5373,6 +5380,9 @@ std::unique_ptr<server_res_generator> server_routes::handle_completions_impl(
                     data);
 
             task.apply_chat_session(chat_session);
+            if (!delimiters.delimiters.empty()) {
+                task.params.message_spans = task.tokens.find_message_spans(delimiters);
+            }
 
             task.id_slot = json_value(data, "id_slot", -1);
             sse_ping_interval = task.params.sse_ping_interval;

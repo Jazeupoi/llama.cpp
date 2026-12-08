@@ -605,6 +605,8 @@ These words will not be included in the completion, so make sure to add them to 
 
 `cache_prompt`: Re-use KV cache from a previous request if possible. This way the common prefix does not have to be re-processed, only the suffix that differs between the requests. Because (depending on the backend) the logits are **not** guaranteed to be bit-for-bit identical for different batch sizes (prompt processing vs. token generation) enabling this option can cause nondeterministic results. Default: `true`
 
+`message_delimiters`: For clients that format the prompt themselves. Array of `{"role": "...", "delimiter": "..."}` objects marking where each message starts in the prompt, e.g. `[{"role": "user", "delimiter": "<|im_start|>user"}]`. Context checkpoints are created at the start of user messages, so a follow-up request that only changes the last message does not re-process the earlier ones on models that need checkpoints (recurrent, hybrid and SWA). Ignored by the chat endpoints, which take the delimiters from the chat template. Default: `[]`
+
 `return_tokens`: Return the raw generated token ids in the `tokens` field. Otherwise `tokens` remains empty. Default: `false`
 
 `samplers`: The order the samplers should be applied in. An array of strings representing sampler type names. If a sampler is not set, it will not be used. If a sampler is specified more than once, it will be applied multiple times. Default: `["dry", "top_k", "typ_p", "top_p", "min_p", "xtc", "temperature"]` - these are all the available values.

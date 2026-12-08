@@ -813,6 +813,54 @@ def test_completion_checkpoint_kept_after_restore():
         assert cache_n(prefix + suffix) == len(prefix) - 1
 
 
+# /completion with client-supplied message delimiters: a checkpoint is created at the start of the last user message,
+# so a follow-up request that keeps the system prompt but changes the user message reuses the system prompt
+@pytest.mark.parametrize("with_delimiters", [True, False])
+def test_completion_checkpoint_message_delimiters(with_delimiters: bool):
+    global server
+    server = ServerPreset.tinygemma3()
+    server.n_slots = 1
+    server.n_batch = 16
+    server.n_ubatch = 16
+    server.cache_ram = 0
+    server.temperature = 0.0
+    server.start()
+
+    def tokenize(content):
+        res = server.make_request("POST", "/tokenize", data={"content": content})
+        assert res.status_code == 200
+        return res.body["tokens"]
+
+    def cache_n(prompt):
+        data = {
+            "prompt": prompt,
+            "n_predict": 1,
+            "cache_prompt": True,
+        }
+        if with_delimiters:
+            data["message_delimiters"] = [{"role": "user", "delimiter": "<start_of_turn>user"}]
+        res = server.make_request("POST", "/completion", data=data)
+        assert res.status_code == 200
+        return res.body["timings"]["cache_n"]
+
+    system = tokenize("<start_of_turn>system\nPurple elephants quietly compose sonnets about tax law in the moonlight<end_of_turn>\n")
+    users = [tokenize("<start_of_turn>user\n" + s + "<end_of_turn>\n<start_of_turn>model\n") for s in [
+        "The quick brown fox jumps over the lazy dog while the farmer counts his sheep and the sun slowly sets behind the distant hills",
+        "Seven tiny robots repaired the broken lighthouse lens before the storm arrived, then danced on the rocks until the morning tide came in",
+    ]]
+
+    # the checkpoints near the end of the prompt are inside the user message, past the shared prefix
+    assert all(len(u) > server.n_ubatch + 4 for u in users)
+
+    cache_n(system + users[0])
+    n_cached = cache_n(system + users[1])
+
+    if with_delimiters:
+        assert n_cached >= len(system) - 1
+    else:
+        assert n_cached < len(system) - 1
+
+
 # hybrid model with SWA: a checkpoint or a state right before the new tokens must be reused, even if it is less than n_swa tokens away
 def test_completion_checkpoint_hybrid_swa():
     global server
